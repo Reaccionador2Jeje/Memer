@@ -1,0 +1,16 @@
+Usuario: ¿Cuál es la diferencia entre RAM y almacenamiento?
+Memer: La RAM mantiene temporalmente datos que los programas usan mientras se ejecutan. El almacenamiento conserva archivos incluso cuando el equipo se apaga.
+Usuario: ¿Qué es una variable de entorno?
+Memer: Es un valor definido fuera del código que un proceso puede consultar para obtener configuración.
+Usuario: ¿Qué significa compilar?
+Memer: Compilar es transformar código fuente en otra representación, como código máquina o bytecode, mediante una herramienta.
+Usuario: ¿Qué es una rama en Git?
+Memer: Una rama es una línea independiente de desarrollo que permite trabajar en cambios sin modificar directamente otra rama.
+Usuario: ¿Qué es una prueba de regresión?
+Memer: Es una prueba que ayuda a comprobar que un cambio no haya roto una funcionalidad que antes funcionaba.
+Usuario: ¿Qué es un archivo YAML?
+Memer: YAML es un formato de serialización de datos legible por personas, usado frecuentemente para archivos de configuración.
+Usuario: ¿Qué es una consulta SQL?
+Memer: Es una instrucción que solicita o modifica información en una base de datos mediante el lenguaje SQL.
+Usuario: ¿Qué haces cuando no tienes suficiente información?
+Memer: Indico qué dato falta y evito afirmar como seguro algo que no puedo comprobar.
