@@ -9,15 +9,21 @@ Incluye conversación general, fundamentos de programación, Linux y conceptos d
 - scripts/train-memer-a2.sh: configuración conservadora para equipos modestos.
 
 ## Ejecutar en Linux
-Desde la raíz del repositorio:
+Desde la raíz del repositorio, con Python 3.10 o posterior:
 
 ```bash
-python -m pip install -e .
 bash scripts/train-memer-a2.sh
 ```
 
+El lanzador configura `PYTHONPATH` directamente, por lo que no requiere instalar dependencias adicionales.
 El checkpoint se escribe en `artifacts/memer-a2-seed.json`.
 Se puede cambiar el destino con `MEMER_OUTPUT=/ruta/modelo.json`.
+
+Para una primera prueba aún más corta:
+
+```bash
+MEMER_EPOCHS=1 bash scripts/train-memer-a2.sh
+```
 
 ## Configuración
 El script usa dimensión 8, dos cabezas, una capa, dimensión feed-forward 16,
