@@ -3,6 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+export PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
 
 DATASET="${MEMER_DATASET:-datasets/memer-es-train.txt}"
 VALIDATION="${MEMER_VALIDATION:-datasets/memer-es-validation.txt}"
