@@ -31,7 +31,7 @@ jobs:
           model="${{ matrix.model }}"
           case "$model" in
             a3-tiny) args=(--preset tiny --steps 350 --vocab-size 512);;
-            a3-base) args=(--preset base --steps 40 --vocab-size 512 --block-size 128 --batch-size 1);;
+            a3-base) args=(--preset base --steps 40 --vocab-size 512 --context 128 --batch-size 1);;
             vision-tiny) args=(--preset tiny --steps 2500 --examples 3000);;
             vision-base) args=(--preset base --steps 2500 --batch-size 24 --examples 3000);;
             vision-icons) args=(--preset icons --benchmark icons --steps 2200 --batch-size 24 --examples 3500);;
