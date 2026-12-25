@@ -29,3 +29,12 @@ class HealthResponse(BaseModel):
     version: str
     provider: str
     model: str
+
+
+
+class ImageRequest(BaseModel):
+    prompt: str = Field(min_length=1, max_length=2048)
+    model: str | None = Field(default=None, max_length=100)
+    steps: int = Field(default=32, ge=2, le=64)
+    guidance: float = Field(default=1.5, ge=0, le=4)
+    seed: int = Field(default=17, ge=0, le=4294967295)

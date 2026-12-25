@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "project": "Memer",
+  "status": "quantized",
+  "format": "memer-int8-npz-v1",
+  "models": [
+    {
+      "id": "a3-tiny",
+      "file": "memer-a3-tiny-int8.npz",
+      "sha256": "2c68281fe58f9db713374db7c3cd2812ca347b2b62b9fe63fc31b10cd400fbf1",
+      "source_sha256": "507e042420ea1ed908ef901cd8273e36de87e6ad06381c317d711a6738e4732c",
+      "bytes": 133891
+    },
+    {
+      "id": "a3-base",
+      "file": "memer-a3-base-int8.npz",
+      "sha256": "a4ff9eaa1ea38872f2bf5531629a8bbcefe40deacb9643584108146767830caa",
+      "source_sha256": "6f2c54bdbf9027615c90a192247bc4e403314d5819a46484a4f504711bfd55eb",
+      "bytes": 9408450
+    },
+    {
+      "id": "vision-tiny",
+      "file": "memer-vision-tiny-int8.npz",
+      "sha256": "67dc52d32068ac28a0e1fc293910f026a9a2e3bfd0c638011ec1e7f92eae6180",
+      "source_sha256": "c0e091fb50421d26a618c8f22d5c8c933735e847b9ab46093d57a1ec78137531",
+      "bytes": 326122
+    },
+    {
+      "id": "vision-base",
+      "file": "memer-vision-base-int8.npz",
+      "sha256": "849585a7b45417d747bcb8faa0841747435250d58c1db027d33b7fafb1230421",
+      "source_sha256": "b37d108abeb1874666113c4c40c565885ee0b6be8d72b47fccfc6e8e3376b772",
+      "bytes": 1967215
+    },
+    {
+      "id": "vision-icons",
+      "file": "memer-vision-icons-int8.npz",
+      "sha256": "9f6a5f8f5d627ae3556a24ad40491307a87286e4e18c387535426ce3a3ef3320",
+      "source_sha256": "ce5fae35df98c2886d9c421a5a0c194042a37998399af5fd5f82b1e66e120bb0",
+      "bytes": 1299990
+    }
+  ],
+  "revision": "a9cdcbb1442029b454697d15ba939a1f61c28d6e"
+}

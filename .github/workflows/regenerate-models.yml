@@ -1,0 +1,53 @@
+name: Regenerate Memer models
+on:
+  push:
+    branches: [memer-vision-training]
+    paths: [.github/workflows/regenerate-models.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [a3-tiny, a3-base, vision-tiny, vision-base, vision-icons]
+    env:
+      OPENBLAS_NUM_THREADS: '2'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -e '.[train,vision]'
+      - name: Train and inspect
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p checkpoints exports
+          model="${{ matrix.model }}"
+          case "$model" in
+            a3-tiny) args=(--preset tiny --steps 350 --vocab-size 512);;
+            a3-base) args=(--preset base --steps 40 --vocab-size 512 --context 128 --batch-size 1);;
+            vision-tiny) args=(--preset tiny --steps 2500 --examples 3000);;
+            vision-base) args=(--preset base --steps 2500 --batch-size 24 --examples 3000);;
+            vision-icons) args=(--preset icons --benchmark icons --steps 2200 --batch-size 24 --examples 3500);;
+          esac
+          if [[ "$model" == a3-* ]]; then
+            memer trainer train datasets/memer-es-train.txt --validation datasets/memer-es-validation.txt "${args[@]}" --output "checkpoints/$model-train.npz" --export "exports/memer-$model.npz"
+            memer trainer inspect "exports/memer-$model.npz"
+          else
+            memer image train "${args[@]}" --output "checkpoints/$model-train.npz" --export "exports/memer-$model.npz"
+            memer image inspect "exports/memer-$model.npz"
+          fi
+          cd exports
+          sha256sum *.npz > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: memer-${{ matrix.model }}
+          path: exports/
+          if-no-files-found: error
+          retention-days: 30

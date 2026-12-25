@@ -1,0 +1,97 @@
+name: Publish Memer INT8
+on:
+  workflow_dispatch:
+  push:
+    branches: [memer-vision-training]
+    paths: [.github/workflows/publish-int8.yml]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: memer-int8-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 51709476726
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          pattern: memer-*
+          path: inputs
+      - run: pip install numpy huggingface_hub
+      - name: Verify and quantize
+        run: |
+          python - <<'PY'
+          import numpy as np, pathlib, hashlib, json
+          root = pathlib.Path('dist')
+          root.mkdir(exist_ok=True)
+          names = ['a3-tiny','a3-base','vision-tiny','vision-base','vision-icons']
+          manifest = {'schema_version': 1, 'project': 'Memer', 'status': 'quantized', 'format': 'memer-int8-npz-v1', 'models': []}
+          for name in names:
+              folder = pathlib.Path('inputs') / ('memer-'+name)
+              src = folder / ('memer-'+name+'.npz')
+              expected = (folder/'SHA256SUMS').read_text().split()[0]
+              assert hashlib.sha256(src.read_bytes()).hexdigest() == expected
+              out, meta = {}, {}
+              with np.load(src, allow_pickle=False) as data:
+                  for i, key in enumerate(data.files):
+                      a = data[key]
+                      slot = 't'+str(i)
+                      if a.dtype.kind == 'f' and a.ndim >= 2 and a.size:
+                          assert np.isfinite(a).all(), key
+                          scale = float(np.max(np.abs(a))) / 127 or 1.0
+                          q = np.clip(np.rint(a.astype(np.float64)/scale), -127, 127).astype(np.int8)
+                          error = float(np.max(np.abs(a.astype(np.float64)-q.astype(np.float64)*scale)))
+                          assert error <= scale*0.501 + 1e-12, key
+                          out[slot] = q
+                          meta[key] = {'slot':slot,'scale':scale,'dtype':str(a.dtype),'max_abs_error':error}
+                      else:
+                          out[slot] = a
+                          meta[key] = {'slot':slot,'dtype':str(a.dtype)}
+              assert any('scale' in x for x in meta.values()), name
+              out['__manifest__'] = np.array(json.dumps(meta))
+              dest = root / ('memer-'+name+'-int8.npz')
+              np.savez_compressed(dest, **out)
+              manifest['models'].append({'id':name,'file':dest.name,'sha256':hashlib.sha256(dest.read_bytes()).hexdigest(),'source_sha256':expected,'bytes':dest.stat().st_size})
+          (root/'manifest.json').write_text(json.dumps(manifest,indent=2))
+          (root/'README.md').write_text('---\nlibrary_name: numpy\n---\n# Memer INT8\nFive experimental Memer inference exports. Custom NPZ format; use the included restore script before loading in the existing runtime. Quantization error checked per tensor; task quality not yet benchmarked.\n')
+          PY
+      - name: Include compatibility decoder
+        run: |
+          cat > dist/restore.py <<'PY'
+          import sys, json, numpy as np
+          with np.load(sys.argv[1], allow_pickle=False) as data:
+              meta = json.loads(data['__manifest__'].item())
+              result = {}
+              for key, spec in meta.items():
+                  a = data[spec['slot']]
+                  if 'scale' in spec:
+                      a = (a.astype(np.float64)*spec['scale']).astype(spec['dtype'])
+                  result[key] = a
+              np.savez_compressed(sys.argv[2], **result)
+          PY
+          for f in dist/*-int8.npz; do
+            python dist/restore.py "$f" /tmp/restored.npz
+          done
+      - name: Publish Hugging Face
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          HfApi(token=os.environ['HF_TOKEN']).upload_folder(repo_id='AtdevDev/Memer', folder_path='dist', repo_type='model', commit_message='Publish five verified INT8 inference exports')
+          PY
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag=memer-int8-v0.1.0
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_SHA" --title "Memer INT8 v0.1.0" --notes "Five experimental quantized inference exports; decoder included. Task quality not yet benchmarked." --prerelease
+          gh release upload "$tag" dist/* --clobber
