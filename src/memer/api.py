@@ -212,3 +212,42 @@ def generate_image(request: ImageRequest, authorization: str | None = Header(def
             "width": model.cfg.resolution, "height": model.cfg.resolution,
             "data": [{"b64_json": payload}],
             "unknown_caption_tokens": encoder.unknown(request.prompt)}
+
+
+# Auxiliary tools share the Core authentication and concurrency limits.
+from pydantic import BaseModel, Field
+from memer import capabilities
+
+class CapabilityRequest(BaseModel):
+    query: str = Field(default="", max_length=12000)
+    language: str = Field(default="es", max_length=32)
+    filename: str = Field(default="", max_length=255)
+    payload: str = Field(default="", max_length=11184820)
+
+@app.post("/v1/tools/{tool}")
+def auxiliary_tool(tool: str, request: CapabilityRequest,
+                   authorization: str | None = Header(default=None)):
+    if runtime_config_error:
+        raise HTTPException(503, runtime_config_error)
+    if not security.is_authorized(authorization):
+        raise HTTPException(401, "A valid Memer API key is required")
+    handlers = {
+        "search": lambda: capabilities.search(request.query, request.language),
+        "document": lambda: capabilities.document(request.filename, request.payload),
+        "image-info": lambda: capabilities.image_info(request.payload),
+        "coding-handoff": lambda: capabilities.coding_handoff(request.query, request.language),
+    }
+    if tool not in handlers:
+        raise HTTPException(404, "Unknown tool")
+    if not security.acquire_generation_slot():
+        raise HTTPException(429, "Runtime at capacity")
+    try:
+        return handlers[tool]()
+    except ValueError as exc:
+        raise HTTPException(400, "Invalid tool input") from exc
+    except ImportError as exc:
+        raise HTTPException(503, "Optional tool dependency missing") from exc
+    except Exception as exc:
+        raise HTTPException(502, "Tool failed") from exc
+    finally:
+        security.release_generation_slot()
