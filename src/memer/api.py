@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from memer import __version__
 from memer.config import Settings
 from memer.providers import MockProvider, NativeMemerProvider, OllamaProvider
-from memer.schemas import ChatRequest, ChatResponse, HealthResponse
+from memer.schemas import ChatRequest, ChatResponse, HealthResponse, ImageRequest
 from memer.security import RuntimeSecurity
 
 settings = Settings.from_env()
@@ -147,3 +147,68 @@ def chat(
         provider=provider.name,
         content=content,
     )
+
+
+# Optional independent image runtime. The text provider continues to work when
+# no vision checkpoint is configured or the optional dependencies are absent.
+vision_path = os.getenv("MEMER_IMAGE_CHECKPOINT", "").strip()
+vision_name = os.getenv("MEMER_IMAGE_MODEL_NAME", "memer-vision").strip()
+vision_runtime = None
+if vision_path:
+    try:
+        from memer.vision.checkpoint import load as load_vision
+        vision_runtime = load_vision(vision_path)[:2]
+    except (ImportError, OSError, ValueError):
+        vision_runtime = None
+
+
+def image_authorize(authorization):
+    if runtime_config_error:
+        raise HTTPException(status_code=503, detail=runtime_config_error)
+    if not security.is_authorized(authorization):
+        raise HTTPException(status_code=401, detail="A valid Memer API key is required",
+                            headers={"WWW-Authenticate": "Bearer"})
+    if vision_runtime is None:
+        raise HTTPException(status_code=503, detail="Configure a valid MEMER_IMAGE_CHECKPOINT and install the vision extra")
+
+
+@app.get("/v1/images/models")
+def image_models(authorization: str | None = Header(default=None)):
+    image_authorize(authorization)
+    model, encoder = vision_runtime
+    return {"data": [{"id": vision_name, "kind": "native_diffusion",
+                      "resolution": model.cfg.resolution, "parameters": model.cfg.parameter_count,
+                      "caption_vocabulary": encoder.vocab}]}
+
+
+@app.post("/v1/images/generations")
+def generate_image(request: ImageRequest, authorization: str | None = Header(default=None)):
+    import base64
+    import io
+    import time
+
+    image_authorize(authorization)
+    model, encoder = vision_runtime
+    if request.model and request.model != vision_name:
+        raise HTTPException(status_code=400, detail="Requested image model is not configured")
+    condition = encoder.encode([request.prompt])
+    if not condition.any():
+        raise HTTPException(status_code=400, detail="Prompt contains no trained vocabulary tokens")
+    if not security.acquire_generation_slot():
+        raise HTTPException(status_code=429, detail="Memer runtime is at capacity",
+                            headers={"Retry-After": "2"})
+    try:
+        from memer.vision.cli import image_from_array
+        result = model.sample(condition, steps=request.steps,
+                              guidance=request.guidance, seed=request.seed)[0]
+        buf = io.BytesIO()
+        image_from_array(result).save(buf, format="PNG")
+        payload = base64.b64encode(buf.getvalue()).decode("ascii")
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Image generation failed") from exc
+    finally:
+        security.release_generation_slot()
+    return {"created": int(time.time()), "model": vision_name,
+            "width": model.cfg.resolution, "height": model.cfg.resolution,
+            "data": [{"b64_json": payload}],
+            "unknown_caption_tokens": encoder.unknown(request.prompt)}
