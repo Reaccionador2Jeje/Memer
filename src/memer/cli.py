@@ -19,6 +19,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"Memer {__version__}")
     commands = parser.add_subparsers(dest="command")
 
+    commands.add_parser("image", help="train or generate with independent image diffusion models")
     commands.add_parser("trainer", help="train/evaluate the accelerated Memer model")
     commands.add_parser("info", help="show installation and runtime information")
 
@@ -92,6 +93,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == "image":
+        try:
+            from memer.vision.cli import main as image_main
+        except ImportError as exc:
+            raise SystemExit('Install image dependencies: pip install "memer-ai[vision]"') from exc
+        return image_main(argv[1:])
     if argv and argv[0] == "trainer":
         try:
             from memer.trainer.cli import main as trainer_main
