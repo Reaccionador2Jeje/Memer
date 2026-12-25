@@ -14,6 +14,27 @@ Memer is AtDev's open project for building a native language model, a developer 
 - **Memer Public:** browser-based public playground and project information.
 - **MemeCode:** planned integration as AtDev's coding agent.
 
+## Memer A3 — accelerated training
+
+The new trainer uses Memer's own causal Transformer and full backpropagation,
+vectorized with NumPy. It includes byte-level BPE, deterministic validation,
+AdamW with gradient clipping, atomic resumable checkpoints, and native API
+inference. It does not require an API key or a proprietary model.
+
+```bash
+python -m pip install -e ".[train]"
+memer trainer train datasets/memer-es-train.txt \
+  --validation datasets/memer-es-validation.txt \
+  --steps 350 --vocab-size 512 --output checkpoints/memer-a3-train.npz \
+  --export checkpoints/memer-a3-seed.npz
+memer trainer generate checkpoints/memer-a3-seed.npz --prompt "Usuario: Hola.\nMemer:"
+```
+
+See [A3 training guide](docs/MEMER_A3_TRAINING.md) for CPU/GPU options,
+larger profiles, resuming, corpora, and the real training results.
+The previous JSON Transformer and A2 checkpoints continue to work.
+A3 is experimental: a small seed corpus is not sufficient for general chat.
+
 ## Quick install
 
 Requires Python 3.10 or newer.
