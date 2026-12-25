@@ -35,6 +35,23 @@ larger profiles, resuming, corpora, and the real training results.
 The previous JSON Transformer and A2 checkpoints continue to work.
 A3 is experimental: a small seed corpus is not sufficient for general chat.
 
+## Memer Vision — native image generation
+
+AtDev's independent image diffusion models train from random weights, with
+caption conditioning, resumable optimizer state, PNG sampling and an optional
+Memer Core image endpoint. The first models are low-resolution research
+experiments trained on original synthetic geometry and icon datasets, not
+general-purpose text-to-image assistants.
+
+```bash
+python -m pip install -e ".[vision]"
+memer image train --preset tiny --steps 1000 --output checkpoints/vision-train.npz --export checkpoints/vision.npz
+memer image generate checkpoints/vision.npz --prompt "círculo rojo sobre fondo blanco" --output preview.png
+```
+
+See [the vision training guide](docs/MEMER_VISION.md) for own image-caption files,
+model profiles, measured benchmarks, and the image generation API.
+
 ## Quick install
 
 Requires Python 3.10 or newer.
