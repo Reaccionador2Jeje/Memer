@@ -34,7 +34,8 @@ STOP = {"a", "an", "the", "un", "una", "el", "la", "de", "con", "with", "on"}
 def words(text):
     text = unicodedata.normalize("NFKD", text.lower())
     text = "".join(ch for ch in text if not unicodedata.combining(ch))
-    return [ALIASES.get(w, w) for w in re.findall(r"[^\W_]+", text) if w not in STOP]
+    tokens = (ALIASES.get(w, w) for w in re.findall(r"[^\W_]+", text))
+    return [w for w in tokens if w not in STOP]
 
 
 class CaptionEncoder:
