@@ -1,0 +1,31 @@
+name: Memer A3 trainer
+on:
+  push:
+    paths:
+      - 'src/memer/trainer/**'
+      - 'tests/test_accelerated_training.py'
+      - '.github/workflows/memer-a3.yml'
+      - 'pyproject.toml'
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OPENBLAS_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e '.[dev,train]'
+      - run: python -m unittest discover -s tests -v
+      - name: Smoke train and resume
+        run: |
+          memer trainer train datasets/memer-es-train.txt --validation datasets/memer-es-validation.txt --dim 16 --heads 2 --layers 1 --ff-dim 32 --context 32 --vocab-size 300 --steps 3 --batch-size 2 --eval-every 1 --eval-batches 2 --output /tmp/memer-test.npz
+          memer trainer train datasets/memer-es-train.txt --validation datasets/memer-es-validation.txt --steps 5 --batch-size 2 --eval-every 1 --eval-batches 2 --resume /tmp/memer-test.npz --output /tmp/memer-test.npz --export /tmp/memer-test-seed.npz
+          memer checkpoint validate /tmp/memer-test-seed.npz
+          memer trainer generate /tmp/memer-test-seed.npz --prompt "Hola" --max-new-tokens 4

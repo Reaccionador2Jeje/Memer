@@ -19,6 +19,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"Memer {__version__}")
     commands = parser.add_subparsers(dest="command")
 
+    commands.add_parser("trainer", help="train/evaluate the accelerated Memer model")
     commands.add_parser("info", help="show installation and runtime information")
 
     serve = commands.add_parser("serve", help="start the Memer Core HTTP API")
@@ -90,6 +91,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == "trainer":
+        try:
+            from memer.trainer.cli import main as trainer_main
+        except ImportError as exc:
+            raise SystemExit('Install training dependencies: pip install "memer-ai[train]"') from exc
+        return trainer_main(argv[1:])
     parser = build_parser()
     args = parser.parse_args(argv)
 
@@ -250,6 +258,10 @@ def main(argv: list[str] | None = None) -> int:
             parser.error(str(exc))
 
     if args.command == "generate":
+        if args.checkpoint.suffix == ".npz":
+            return main(["trainer", "generate", str(args.checkpoint), "--prompt", args.prompt,
+                         "--max-new-tokens", str(args.max_new_tokens), "--temperature",
+                         str(args.temperature), "--seed", str(args.seed)])
         from memer.models.byte_tokenizer import ByteTokenizer
         from memer.models.transformer import MemerTransformer
 

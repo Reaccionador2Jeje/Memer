@@ -38,10 +38,24 @@ class NativeMemerProvider:
         self.max_new_tokens = max_new_tokens
         self.temperature = temperature
         self.seed = seed
-        self.tokenizer = ByteTokenizer()
-        self.model = MemerTransformer.load(path)
+        self.accelerated = path.suffix == ".npz"
+        if self.accelerated:
+            try:
+                from memer.trainer.checkpoint import load
+            except ImportError as exc:
+                raise ValueError('Install accelerated runtime with pip install "memer-ai[train]"') from exc
+            self.model, self.tokenizer, _, _ = load(path)
+        else:
+            self.tokenizer = ByteTokenizer()
+            self.model = MemerTransformer.load(path)
 
     def generate(self, messages: Sequence[ChatMessage]) -> str:
+        if self.accelerated:
+            roles = {"system": "Sistema", "user": "Usuario", "assistant": "Memer"}
+            prompt = "\n".join(f"{roles[m.role]}: {m.content}" for m in messages) + "\nMemer:"
+            output = self.model.generate(prompt, self.tokenizer, self.max_new_tokens,
+                                         self.temperature, seed=self.seed)
+            return output.split("\nUsuario:", 1)[0].strip()
         role_names = {
             "system": "System",
             "user": "User",
