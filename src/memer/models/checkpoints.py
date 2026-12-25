@@ -24,6 +24,18 @@ def inspect_checkpoint(path: str | Path) -> dict[str, object]:
             raise CheckpointManagerError(
                 f"checkpoint size must be between 1 byte and {MAX_CHECKPOINT_BYTES} bytes"
             )
+        if target.suffix == ".npz":
+            try:
+                from memer.trainer.checkpoint import load
+                model, _, _, metadata = load(target)
+            except (ImportError, ValueError, OSError, KeyError) as exc:
+                raise CheckpointManagerError(f"cannot load accelerated checkpoint: {exc}") from exc
+            cfg = model.cfg
+            return {"path": str(target.resolve()), "size_bytes": size, "modified": target.stat().st_mtime,
+                    "format": "MEMER-NUMPY", "format_version": metadata["version"],
+                    "config": {"vocab_size": cfg.vocab_size, "dimension": cfg.dim, "heads": cfg.heads,
+                               "layers": cfg.layers, "feed_forward_dim": cfg.ff_dim, "block_size": cfg.context},
+                    "parameters": cfg.parameter_count}
         model = MemerTransformer.load(target)
         modified = target.stat().st_mtime
     except CheckpointManagerError:
@@ -64,7 +76,7 @@ def list_checkpoints(directory: str | Path = "checkpoints") -> list[dict[str, ob
         raise CheckpointManagerError("checkpoint directory must be a real directory")
 
     results = []
-    for candidate in sorted(root.rglob("*.json")):
+    for candidate in sorted([*root.rglob("*.json"), *root.rglob("*.npz")]):
         if candidate.is_symlink() or not candidate.is_file():
             continue
         try:
